@@ -1,0 +1,47 @@
+:root { --accent: #5c5cd6; --bg: #fff; --card: #f2f2f4; --text: #1c1c1e; --dim: #7a7a80; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1e1e22; --card: #2c2c31; --text: #f2f2f4; --dim: #98989f; } }
+* { box-sizing: border-box; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; color: var(--text); -webkit-user-select: none; user-select: none; }
+body { background: linear-gradient(160deg, var(--bg), var(--card)); }
+body.desktop { background: transparent; }
+body.desktop #home { display: none; }
+#home { display: flex; flex-direction: column; align-items: center; padding-top: max(10vh, env(safe-area-inset-top)); gap: 8px; }
+#clock { font-size: clamp(56px, 12vw, 120px); font-weight: 700; }
+#date, #summary { color: var(--dim); font-size: 18px; }
+#actions { display: flex; gap: 10px; margin-top: 16px; }
+#character { position: fixed; left: 0; top: 0; touch-action: none; cursor: grab; z-index: 2; }
+#bubble { position: fixed; max-width: 260px; padding: 10px 14px; border-radius: 16px; background: #fff; color: #000; border: 1.5px solid #555; font-size: 14px; z-index: 3; }
+#panel { position: fixed; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px)); height: min(560px, calc(100dvh - 24px));
+  display: flex; flex-direction: column; background: var(--bg); border-radius: 22px; box-shadow: 0 12px 40px rgb(0 0 0 / .28); z-index: 4; overflow: hidden; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 10px; }
+h1 { margin: 0; font-size: 21px; } header p { margin: 3px 0 0; font-size: 12px; color: var(--dim); }
+#content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 16px 10px; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.scroll > * { flex-shrink: 0; }
+.card { background: var(--card); border-radius: 14px; padding: 12px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dim { color: var(--dim); font-size: 12px; } .warn { color: #e8890c; font-size: 12px; }
+.done { text-decoration: line-through; color: var(--dim); }
+.empty { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-line; color: var(--dim); font-size: 13px; line-height: 1.7; }
+input[type=text], input[type=password], textarea { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px; resize: none; -webkit-user-select: text; user-select: text; }
+input[type=date], input[type=time] { border: 0; border-radius: 99px; background: var(--bg); color: var(--text); padding: 5px 10px; font-size: 14px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; }
+button:disabled { opacity: .35; cursor: default; }
+.pill { padding: 7px 14px; border-radius: 99px; background: rgb(127 127 127 / .16); font-weight: 600; font-size: 13px; }
+.filled { background: var(--accent); color: #fff; }
+.wide { width: 100%; padding: 11px; }
+.round { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; background: var(--accent); color: #fff; font-weight: 700; }
+.ghost { background: rgb(127 127 127 / .16); color: var(--accent); }
+.check { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--dim); flex-shrink: 0; }
+.check.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.msg { padding: 8px 12px; border-radius: 14px; font-size: 14px; max-width: 90%; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.msg.user { align-self: flex-end; background: var(--accent); color: #fff; } .msg.bot { align-self: flex-start; background: var(--card); }
+.tool { font: 11px monospace; color: var(--dim); }
+#tabs { display: flex; border-top: 1px solid rgb(127 127 127 / .2); padding: 4px 8px; }
+#tabs button { flex: 1; padding: 6px 0; font-size: 11px; color: var(--dim); }
+#tabs button b { display: block; font-size: 17px; font-weight: 400; }
+#tabs button.active { color: var(--accent); font-weight: 700; }

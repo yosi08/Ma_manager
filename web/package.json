@@ -1,0 +1,15 @@
+{
+  "name": "ma-manager-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild sdk-entry.js --bundle --format=esm --minify --outfile=vendor/anthropic.js",
+    "start": "npm run build && node serve.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

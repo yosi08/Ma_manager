@@ -1,0 +1,36 @@
+{
+  "name": "ma-manager",
+  "productName": "Ma Manager",
+  "version": "1.0.0",
+  "description": "데스크탑에 사는 졸라맨 비서",
+  "author": "yosi08",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-app": "node scripts/prepare.js",
+    "start": "npm run prepare-app && electron .",
+    "smoke": "npm run prepare-app && electron . --smoke",
+    "dist": "npm run prepare-app && electron-builder --win nsis --publish never"
+  },
+  "build": {
+    "appId": "local.mamanager.windows",
+    "productName": "Ma Manager",
+    "files": [
+      "main.js",
+      "preload.js",
+      "claude.js",
+      "app/**"
+    ],
+    "win": {
+      "icon": "app/icons/icon-512.png"
+    },
+    "nsis": {
+      "artifactName": "MaManager-Setup.exe",
+      "oneClick": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

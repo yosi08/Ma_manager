@@ -1,0 +1,29 @@
+name: 윈도우 설치 파일
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: desktop
+      - name: 윈도우에서 실행 점검
+        run: npm run smoke
+        working-directory: desktop
+        timeout-minutes: 5
+      - run: npm run dist
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with: { name: MaManager-Setup, path: desktop/dist/MaManager-Setup.exe }
+      - name: 릴리스에 올리기
+        if: startsWith(github.ref, 'refs/tags/')
+        run: gh release create "$env:GITHUB_REF_NAME" desktop/dist/MaManager-Setup.exe --title "Ma Manager $env:GITHUB_REF_NAME" --notes "윈도우용 설치 파일입니다. 설치 방법은 README를 봐 주세요."
+        env:
+          GH_TOKEN: ${{ github.token }}

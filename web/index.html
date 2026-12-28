@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.anthropic.com">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ma Manager">
+<meta name="theme-color" content="#5c5cd6">
+<title>Ma Manager</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <div id="clock"></div>
+  <div id="date"></div>
+  <div id="summary"></div>
+  <div id="actions">
+    <button class="pill filled" data-open="today">할 일 열기</button>
+    <button class="pill" id="homeMic">🎙 말하기</button>
+  </div>
+</main>
+<canvas id="character" aria-label="캐릭터. 누르면 할 일이 열립니다"></canvas>
+<div id="bubble" hidden></div>
+<section id="panel" hidden>
+  <header>
+    <div><h1 id="title"></h1><p id="subtitle"></p></div>
+    <button class="round ghost" id="close" aria-label="닫기">✕</button>
+  </header>
+  <div id="content"></div>
+  <nav id="tabs"></nav>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>

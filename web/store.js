@@ -1,7 +1,7 @@
 // 할 일과 설정. 모두 이 기기의 localStorage에만 저장한다.
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 export const settings = {
-  speak: true, size: 1, roam: 0, legs: 0.13, apiKey: "", folder: "", recent: [], pos: null, image: "",
+  speak: true, voice: "ko-KR-SunHiNeural", conversation: true, size: 1, roam: 0, legs: 0.13, apiKey: "", folder: "", recent: [], pos: null, image: "",
   ...read("settings", {}),
 };
 export let tasks = read("tasks", []);

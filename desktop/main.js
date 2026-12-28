@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const claude = require("./claude");
+const { tts } = require("./tts");
 
 const smoke = process.argv.includes("--smoke");
 let win, tray;
@@ -68,6 +69,7 @@ const handlers = {
   ask: (request) => claude.ask(request, app.getPath("userData")),
   runCode: (request) => claude.runCode(request, (event) => win.webContents.send("code", event)),
   stopCode: claude.stopCode,
+  tts,
   resetCode: claude.resetCode,
   terminal: claude.terminal,
   listDirs,

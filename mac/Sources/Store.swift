@@ -64,6 +64,8 @@ final class Store: ObservableObject {
     @Published var tab = 0
 
     @Published var speakReplies: Bool { didSet { UserDefaults.standard.set(speakReplies, forKey: "speakReplies") } }
+    @Published var voice: String { didSet { UserDefaults.standard.set(voice, forKey: "voice") } }
+    @Published var conversation: Bool { didSet { UserDefaults.standard.set(conversation, forKey: "conversation") } }
     @Published var size: Double { didSet { UserDefaults.standard.set(size, forKey: "size") } }
     @Published var projectFolder: String {
         didSet {
@@ -91,6 +93,8 @@ final class Store: ObservableObject {
 
         let defaults = UserDefaults.standard
         speakReplies = defaults.object(forKey: "speakReplies") as? Bool ?? true
+        voice = defaults.string(forKey: "voice") ?? "ko-KR-SunHiNeural"
+        conversation = defaults.object(forKey: "conversation") as? Bool ?? true
         size = defaults.object(forKey: "size") as? Double ?? 1.0
         roam = defaults.integer(forKey: "roam")
         legs = defaults.object(forKey: "legs") as? Double ?? 0.13

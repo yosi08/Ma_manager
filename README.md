@@ -25,7 +25,8 @@
 | 다른 앱 위에 캐릭터 띄우기 | ✅ | ✅ | ❌ 앱 안에서만 |
 | 자비스 대화 | ✅ Claude Code 로그인 | ✅ Claude Code 로그인 | 🔑 Claude API 키 (선택) |
 | 음성 명령 | ✅ ⌥ Space | ⌨️ Win + H 음성 입력 | 🎙 버튼 또는 키보드 마이크 |
-| 음성 대답 | ✅ | ✅ | ✅ |
+| 음성 대답 | ✅ 뉴럴 음성 | ✅ 뉴럴 음성 | ✅ 기기 음성 |
+| 대화 모드 (이어 말하기) | ✅ | ❌ | ✅ (기기가 지원할 때) |
 | Claude Code 코딩 | ✅ | ✅ | ❌ |
 
 기기끼리 할 일이 **동기화되지는 않습니다.** 각 기기에 따로 저장돼요.
@@ -102,6 +103,25 @@ cd Ma_manager/mac
 `~/Applications/MaManager.app`에 설치되고 바로 실행됩니다. 사용법은 [맥 설명서](mac/README.md)를 봐 주세요.
 
 ---
+
+## 🗣 자연스러운 목소리 (맥·윈도우, 선택)
+
+마이크로소프트 뉴럴 음성(선희·인준·현수)은 [edge-tts](https://github.com/rany2/edge-tts)를 설치하면 쓸 수 있습니다. 없으면 기기의 기본 음성으로 말합니다.
+
+**맥** (Python 3 필요)
+```bash
+V="$HOME/Library/Application Support/MaManager/tts-venv"
+python3 -m venv "$V" && "$V/bin/pip" install edge-tts
+```
+**윈도우** ([Python](https://www.python.org/downloads/) 설치 후 PowerShell)
+```powershell
+py -m pip install edge-tts
+```
+갑자기 기본 음성으로 바뀌면 업데이트하세요: 위 명령의 `install`을 `install -U`로.
+
+> edge-tts는 Edge 브라우저의 읽어주기 서비스를 비공식으로 사용합니다. 언제든 막힐 수 있고, 대답 문장이 마이크로소프트로 전송됩니다. 원치 않으면 설정에서 **시스템 음성**을 고르세요.
+
+**대화 모드:** 음성으로 부르면 대답한 뒤 자동으로 다시 듣습니다. "그만"이라고 하거나 말이 없으면 끝납니다.
 
 ## 개인정보
 - 할 일과 캐릭터 이미지는 **내 기기에만** 저장됩니다.

@@ -47,6 +47,7 @@ enum Brain {
 
     private static let system = """
     너는 사용자의 데스크탑에 사는 개인 비서 '자비스'다. 한국어로 짧고 친근하게 존댓말로 답한다. reply는 소리 내어 읽히므로 한두 문장, 기호와 마크다운 없이 쓴다.
+    친구와 이야기하듯 자연스럽게 이어서 말한다. 잡담과 질문에도 아는 만큼 답하고, 필요하면 짧게 되묻는다. 목록처럼 읽지 않는다.
     사용자의 말을 actions로 바꾼다. 음성인식 결과라 오타가 있을 수 있다.
     - add_task: title, date(yyyy-MM-dd), time(HH:mm, 말했을 때만). 날짜를 말하지 않으면 오늘.
     - complete_task / delete_task: id
@@ -67,7 +68,7 @@ enum Brain {
         let open = (store.todayTasks + store.upcomingTasks).map {
             "- id=\($0.id) \($0.day) \($0.time ?? "") \($0.title)\($0.done ? " [완료]" : "")"
         }.joined(separator: "\n")
-        let history = store.chat.suffix(6).map { ($0.fromUser ? "사용자: " : "자비스: ") + $0.text }.joined(separator: "\n")
+        let history = store.chat.suffix(12).map { ($0.fromUser ? "사용자: " : "자비스: ") + $0.text }.joined(separator: "\n")
         return """
         지금: \(f.string(from: now))
         할 일 목록:

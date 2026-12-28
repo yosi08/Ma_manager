@@ -573,6 +573,26 @@ private struct SettingsView: View {
 
             VStack(spacing: 10) {
                 row("음성으로 대답하기", $store.speakReplies)
+                if store.speakReplies {
+                    HStack {
+                        Text("목소리").font(.system(size: 13))
+                        Spacer()
+                        Picker("목소리", selection: $store.voice) {
+                            Text("선희 (여성)").tag("ko-KR-SunHiNeural")
+                            Text("인준 (남성)").tag("ko-KR-InJoonNeural")
+                            Text("현수 (남성)").tag("ko-KR-HyunsuMultilingualNeural")
+                            Text("시스템 음성").tag("system")
+                        }
+                        .labelsHidden().fixedSize()
+                    }
+                    if store.voice != "system" {
+                        Text(Voice.edgeTTS == nil ? "edge-tts가 설치돼 있지 않아 시스템 음성으로 말해요"
+                             : "대답 문장이 마이크로소프트로 전송돼요")
+                            .font(.system(size: 11)).foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    row("대화 모드 (이어서 듣기)", $store.conversation)
+                }
                 Divider()
                 row("로그인할 때 자동 실행", Binding(get: { launchAtLogin }, set: setLogin))
                 if !loginError.isEmpty { Text(loginError).font(.caption).foregroundColor(.red) }

@@ -47,13 +47,44 @@ function placeBubble() {
   bubble.style.left = x + "px";
   bubble.style.top = y + "px";
 }
-function speakOut(text) {
-  if (!settings.speak || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
+// 음성으로 시작한 대화 중인지. 대답이 끝나면 다시 듣는다.
+let conversing = false, speech = 0, player = null;
+function stopSpeaking() {
+  speech++;
+  window.speechSynthesis?.cancel();
+  player?.pause();
+  player = null;
+}
+function speechEnded() {
+  if (character.mood === "talking") character.mood = "idle";
+  if (conversing && settings.conversation) setTimeout(() => { if (conversing && !recognition && !ui.busy) listen(true); }, 350);
+}
+async function speakOut(text) {
+  stopSpeaking();
+  if (!settings.speak) return;
+  const current = speech;
+  // 윈도우 앱은 마이크로소프트 뉴럴 음성을 먼저 쓴다
+  if (native && settings.voice !== "system") {
+    const mp3 = await native.tts({ text, voice: settings.voice });
+    if (current !== speech) return;
+    if (mp3) {
+      const url = URL.createObjectURL(new Blob([mp3], { type: "audio/mpeg" }));
+      player = new Audio(url);
+      player.onended = () => { URL.revokeObjectURL(url); speechEnded(); };
+      character.mood = "talking";
+      player.play().catch(speechEnded);
+      return;
+    }
+  }
+  if (!window.speechSynthesis) return;
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "ko-KR";
+  // 기기에 자연스러운 한국어 음성이 있으면 그것을 고른다
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").startsWith("ko"));
+  utterance.voice = voices.find((v) => /natural|neural|premium|enhanced|고품질/i.test(v.name)) ?? voices[0] ?? null;
   utterance.onstart = () => (character.mood = "talking");
-  utterance.onend = utterance.onerror = () => { if (character.mood === "talking") character.mood = "idle"; };
+  utterance.onend = () => { if (current === speech) speechEnded(); };
+  utterance.onerror = () => { if (character.mood === "talking") character.mood = "idle"; };
   speechSynthesis.speak(utterance);
 }
 let audio;
@@ -171,7 +202,7 @@ const views = {
       ? el("div", { className: "scroll" }, ...ui.chat.map((c) => el("div", { className: "msg " + (c.user ? "user" : "bot") }, c.text)), ui.busy && el("div", { className: "dim" }, "생각 중…"))
       : empty(brain.canAsk() ? "이렇게 말해 보세요\n\n“내일 3시에 치과 추가해 줘”\n“보고서 다 했어”"
         : "설정에 Claude API 키를 넣으면\n자유롭게 대화할 수 있어요\n\n키 없이도 “내일 치과”처럼 적으면\n할 일로 추가해요"),
-    el("div", { className: "card row" }, button("🎙", listen, "round ghost"),
+    el("div", { className: "card row" }, button("🎙", () => listen(), "round ghost"),
       input("chat", { placeholder: "자비스에게 말하기" }, sendDraft), button("↑", sendDraft, "round")),
   ],
   code: () => (ui.picking ? folderView() : codeView()),
@@ -183,6 +214,7 @@ function sendDraft() {
   const text = drafts.chat?.trim();
   if (!text || ui.busy) return;
   drafts.chat = "";
+  conversing = false;
   handle(text);
 }
 
@@ -248,13 +280,14 @@ function typeInstead(hint) {
   document.querySelector('[data-draft="chat"]')?.focus();
   say(hint, { seconds: 8 });
 }
-function listen() {
+function listen(followUp = false) {
   // 윈도우 앱 안에서는 브라우저 음성인식이 동작하지 않아 윈도우 음성 입력을 쓴다
   if (native) return typeInstead("Win + H 를 누르고 말한 뒤 Enter를 눌러 주세요");
   const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   if (!Recognition) return typeInstead("키보드의 마이크 버튼을 눌러 말해 주세요");
   if (recognition) return recognition.stop();
-  window.speechSynthesis?.cancel();
+  stopSpeaking();
+  conversing = true;
   recognition = new Recognition();
   recognition.lang = "ko-KR";
   recognition.interimResults = true;
@@ -264,13 +297,21 @@ function listen() {
   recognition.onend = () => {
     recognition = null;
     character.mood = "idle";
-    if (heard) handle(heard);
-    else if (failed && failed !== "no-speech" && failed !== "aborted") typeInstead("음성 인식을 쓸 수 없어요. 키보드의 마이크 버튼을 눌러 주세요");
-    else say("잘 못 들었어요. 다시 눌러 주세요.");
+    if (/^(그만|그만해|됐어|이제 ?됐어|끝|대화 ?끝|그만하자)[.!]?$/.test(heard.trim())) {
+      conversing = false;
+      say("네, 필요하면 또 불러 주세요.", { speak: true });
+    } else if (heard) handle(heard);
+    else {
+      conversing = false;
+      // 이어 말하기에서 아무 말이 없으면 조용히 끝낸다
+      if (followUp) $("bubble").hidden = true;
+      else if (failed && failed !== "no-speech" && failed !== "aborted") typeInstead("음성 인식을 쓸 수 없어요. 키보드의 마이크 버튼을 눌러 주세요");
+      else say("잘 못 들었어요. 다시 눌러 주세요.");
+    }
   };
   close();
   character.mood = "listening";
-  say("듣고 있어요…", { seconds: 30 });
+  say(followUp ? "이어서 말해 주세요…" : "듣고 있어요…", { seconds: 30 });
   try { recognition.start(); } catch { recognition.onend(); }
 }
 
@@ -348,6 +389,14 @@ function folderView() {
 }
 
 // ── 설정 ──
+function voicePicker() {
+  const voices = [["ko-KR-SunHiNeural", "선희 (여성)"], ["ko-KR-InJoonNeural", "인준 (남성)"], ["ko-KR-HyunsuMultilingualNeural", "현수 (남성)"], ["system", "시스템 음성"]];
+  const select = el("select", { onchange: (e) => { saveSettings({ voice: e.target.value }); speakOut("이 목소리로 말할게요."); } },
+    ...voices.map(([value, name]) => el("option", { value }, name)));
+  select.value = settings.voice;
+  return el("div", {}, el("label", { className: "row" }, el("span", { className: "grow" }, "목소리"), select),
+    el("div", { className: "dim" }, "edge-tts를 설치하면 뉴럴 음성을 쓰고, 대답 문장이 마이크로소프트로 전송돼요."));
+}
 function settingsView() {
   const fileInput = el("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => { const problem = await setImage(e.target.files[0]); if (problem) say(problem); render(); } });
   const toggle = (text, checked, onchange) => el("label", { className: "row" }, el("span", { className: "grow" }, text), el("input", { type: "checkbox", checked, onchange: (e) => onchange(e.target.checked) }));
@@ -362,7 +411,10 @@ function settingsView() {
       el("div", { className: "row" }, ...["끄기", "바닥만", "화면 전체"].map((name, i) =>
         button(name, () => { saveSettings({ roam: i }); render(); }, "pill" + (settings.roam === i ? " filled" : "")))),
       settings.image && el("div", {}, el("div", { className: "dim" }, "다리 길이"), range(0, 0.35, settings.legs, (v) => saveSettings({ legs: v })))),
-    el("div", { className: "card" }, toggle("음성으로 대답하기", settings.speak, (on) => saveSettings({ speak: on })), native && startup),
+    el("div", { className: "card" }, toggle("음성으로 대답하기", settings.speak, (on) => saveSettings({ speak: on })),
+      native && voicePicker(),
+      !native && toggle("대화 모드 (이어서 듣기)", settings.conversation, (on) => saveSettings({ conversation: on })),
+      native && startup),
     !native && el("div", { className: "card" }, el("b", {}, "Claude API 키 (선택)"),
       el("input", { type: "password", placeholder: "sk-ant-…", value: settings.apiKey, autocomplete: "off", onchange: (e) => { saveSettings({ apiKey: e.target.value.trim() }); say(e.target.value.trim() ? "키를 저장했어요." : "키를 지웠어요."); } }),
       el("div", { className: "dim" }, "이 기기의 브라우저에만 저장해요. 대화할 때 말한 내용과 할 일 목록이 Claude API로 전송되고, 사용한 만큼 요금이 나와요. 지우려면 칸을 비우세요.")),
@@ -373,9 +425,9 @@ function settingsView() {
 // ── 시작 ──
 $("close").onclick = close;
 document.querySelector("[data-open]").onclick = () => open("today");
-$("homeMic").onclick = listen;
+$("homeMic").onclick = () => listen();
 addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-character.onTap = () => ($("panel").hidden ? open() : close());
+character.onTap = () => { conversing = false; return $("panel").hidden ? open() : close(); };
 character.onMove = placeBubble;
 character.paused = () => !$("panel").hidden || Boolean(recognition);
 store.onChange(render);

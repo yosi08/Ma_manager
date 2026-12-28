@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem!
     private var bubbleTimer: Timer?
+    /// 음성으로 시작한 대화 중인지. 대답이 끝나면 다시 듣는다.
+    private var conversing = false
     private var cancellables: Set<AnyCancellable> = []
     private var hotKey: EventHotKeyRef?
 
@@ -43,11 +45,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .transient
         popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: PanelView(
-            send: { [weak self] in self?.handle($0) },
+            send: { [weak self] in
+                self?.conversing = false
+                self?.handle($0)
+            },
             toggleVoice: { [weak self] in self?.toggleVoice() }))
 
         Voice.shared.onSpeechEnd = { [weak self] in
-            if self?.store.mood == .talking { self?.store.mood = .idle }
+            guard let self else { return }
+            if self.store.mood == .talking { self.store.mood = .idle }
+            guard self.conversing, self.store.conversation else { return }
+            // 스피커 소리의 끝자락을 듣지 않도록 잠깐 쉰다
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                if self.conversing && !Voice.shared.listening && !self.store.busy { self.listen(followUp: true) }
+            }
         }
         CodeRunner.shared.onFinish = { [weak self] message in
             guard let self else { return }
@@ -208,7 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         if speak && store.speakReplies {
             store.mood = .talking
-            Voice.shared.speak(text)
+            Voice.shared.speak(text, voice: store.voice)
         }
     }
 
@@ -224,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // MARK: 패널과 메뉴
 
     private func togglePanel() {
+        conversing = false
         if pressedWhileOpen { popover.performClose(nil) } else { showPanel() }
     }
 
@@ -315,30 +327,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc func toggleVoice() {
         if Voice.shared.listening { Voice.shared.stop(); return }
         if store.busy { return }
+        conversing = true
+        listen(followUp: false)
+    }
+
+    private func listen(followUp: Bool) {
         popover.performClose(nil)
         character.orderFrontRegardless()
         Voice.shared.start(
             partial: { [weak self] in self?.say($0, seconds: 30) },
             finish: { [weak self] text in
                 guard let self else { return }
+                let plain = text.filter { !$0.isWhitespace && !$0.isPunctuation }
                 if text.isEmpty {
+                    // 이어 말하기에서 아무 말이 없으면 조용히 끝낸다
+                    self.conversing = false
                     self.store.mood = .idle
-                    self.say("잘 못 들었어요. 다시 불러 주세요.")
+                    if followUp { self.bubble.orderOut(nil) } else { self.say("잘 못 들었어요. 다시 불러 주세요.") }
+                } else if ["그만", "그만해", "됐어", "이제됐어", "끝", "대화끝", "그만하자"].contains(plain) {
+                    self.conversing = false
+                    self.store.mood = .idle
+                    self.say("네, 필요하면 또 불러 주세요.", speak: true)
                 } else {
                     self.handle(text)
                 }
             },
             failure: { [weak self] message in
+                self?.conversing = false
                 self?.store.mood = .idle
                 self?.say(message)
             })
         // 권한이 이미 있으면 start가 바로 듣기 시작한다
-        DispatchQueue.main.async { [weak self] in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                guard Voice.shared.listening else { return }
-                self?.store.mood = .listening
-                self?.say("듣고 있어요…", seconds: 30)
-            }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard Voice.shared.listening else { return }
+            self?.store.mood = .listening
+            self?.say(followUp ? "이어서 말해 주세요…" : "듣고 있어요…", seconds: 30)
         }
     }
 
@@ -367,7 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 if self.popover.isShown {
                     if self.store.speakReplies {
                         self.store.mood = .talking
-                        Voice.shared.speak(reply)
+                        Voice.shared.speak(reply, voice: self.store.voice)
                     }
                 } else {
                     self.say(reply, speak: true)

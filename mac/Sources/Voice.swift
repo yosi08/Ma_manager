@@ -2,7 +2,7 @@ import AVFoundation
 import Speech
 
 /// 음성 입력(말 → 글)과 음성 답변(글 → 말). 모든 상태는 메인 스레드에서만 바꾼다.
-final class Voice: NSObject, AVSpeechSynthesizerDelegate {
+final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     static let shared = Voice()
 
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR"))
@@ -15,6 +15,8 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     private var session = 0
     private var onFinish: ((String) -> Void)?
     var onSpeechEnd: (() -> Void)?
+    private var player: AVAudioPlayer?
+    private var speech = 0  // 늦게 도착한 음성은 버리기 위한 번호
 
     private(set) var listening = false
 
@@ -28,7 +30,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
     func start(partial: @escaping (String) -> Void,
                finish: @escaping (String) -> Void,
                failure: @escaping (String) -> Void) {
-        synthesizer.stopSpeaking(at: .immediate)
+        stopSpeaking()
         SFSpeechRecognizer.requestAuthorization { status in
             AVCaptureDevice.requestAccess(for: .audio) { micAllowed in
                 DispatchQueue.main.async {
@@ -106,14 +108,65 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
 
     // MARK: 말하기
 
-    func speak(_ text: String) {
+    /// 마이크로소프트 뉴럴 음성은 따로 설치한 edge-tts 프로그램으로 만든다.
+    static var edgeTTS: String? {
+        let home = NSHomeDirectory()
+        return ["\(home)/Library/Application Support/MaManager/tts-venv/bin/edge-tts", "\(home)/.local/bin/edge-tts",
+                "/opt/homebrew/bin/edge-tts", "/usr/local/bin/edge-tts",
+                "/Library/Frameworks/Python.framework/Versions/Current/bin/edge-tts"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    func stopSpeaking() {
+        speech += 1
         synthesizer.stopSpeaking(at: .immediate)
+        player?.stop()
+        player = nil
+    }
+
+    func speak(_ text: String, voice: String) {
+        stopSpeaking()
+        guard voice != "system", let tool = Self.edgeTTS else { return speakWithSystem(text) }
+        let current = speech
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("mamanager-\(UUID().uuidString).mp3")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tool)
+            process.arguments = ["--voice", voice, "--text=\(text)", "--write-media", file.path]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            var made = false
+            if (try? process.run()) != nil {
+                let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
+                DispatchQueue.global().asyncAfter(deadline: .now() + 12, execute: timeout)
+                process.waitUntilExit()
+                timeout.cancel()
+                made = process.terminationStatus == 0
+            }
+            let data = made ? try? Data(contentsOf: file) : nil
+            try? FileManager.default.removeItem(at: file)
+            DispatchQueue.main.async {
+                guard current == self.speech else { return }
+                // 인터넷이 없거나 서비스가 막혔으면 시스템 음성으로 말한다
+                guard let data, let player = try? AVAudioPlayer(data: data) else { return self.speakWithSystem(text) }
+                self.player = player
+                player.delegate = self
+                player.play()
+            }
+        }
+    }
+
+    private func speakWithSystem(_ text: String) {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "ko-KR")
         synthesizer.speak(utterance)
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        DispatchQueue.main.async { self.onSpeechEnd?() }
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         DispatchQueue.main.async { self.onSpeechEnd?() }
     }
 }

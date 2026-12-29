@@ -18,7 +18,7 @@ struct BubbleView: View {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSMenuDelegate {
     private let store = Store.shared
     private var character: NSPanel!
     private var bubble: NSPanel!
@@ -43,13 +43,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         registerHotKey()
 
         popover.behavior = .transient
+        popover.animates = false  // 끌어서 크기를 바꿀 때 밀리지 않게
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: PanelView(
+        let controller = NSHostingController(rootView: PanelView(
             send: { [weak self] in
                 self?.conversing = false
                 self?.handle($0)
             },
             toggleVoice: { [weak self] in self?.toggleVoice() }))
+        // 설정에서 화면 크기를 바꾸면 열린 패널도 바로 따라간다
+        controller.sizingOptions = .preferredContentSize
+        popover.contentViewController = controller
 
         Voice.shared.onSpeechEnd = { [weak self] in
             guard let self else { return }
@@ -251,6 +255,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minX)
         popover.contentViewController?.view.window?.makeKey()
+        if let window = popover.contentViewController?.view.window {
+            store.panelOnRight = window.frame.midX > anchor.frame.midX
+        }
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -273,7 +280,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item("위치 초기화", #selector(resetPosition))
         menu.addItem(.separator())
         item("종료", #selector(quit))
+        menu.delegate = self
+        menuNeedsUpdate(menu)
         return menu
+    }
+
+    /// 상태 막대 메뉴는 한 번만 만들기 때문에 열 때마다 설정을 다시 반영한다
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.items.first { $0.action == #selector(openClaude) }?.isHidden = !store.developer
     }
 
     private func makeStatusItem() {

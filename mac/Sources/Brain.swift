@@ -38,14 +38,17 @@ enum Brain {
         return env
     }
 
-    private static let schema = """
+    /// 설정의 "코드 기능". 백그라운드에서도 읽으므로 UserDefaults를 직접 본다.
+    private static var canCode: Bool { UserDefaults.standard.object(forKey: "developer") as? Bool ?? true }
+
+    private static var schema: String { """
     {"type":"object","properties":{"reply":{"type":"string"},"actions":{"type":"array","items":{"type":"object","properties":{\
-    "type":{"type":"string","enum":["add_task","complete_task","delete_task","update_task","undo","open_app","open_url","claude_code","stop_code"]},\
+    "type":{"type":"string","enum":["add_task","complete_task","delete_task","update_task","undo","open_app","open_url"\(canCode ? #","claude_code","stop_code""# : "")]},\
     "id":{"type":"string"},"title":{"type":"string"},"date":{"type":"string"},"time":{"type":"string"},\
     "name":{"type":"string"},"url":{"type":"string"},"prompt":{"type":"string"}},"required":["type"]}}},"required":["reply","actions"]}
-    """
+    """ }
 
-    private static let system = """
+    private static var system: String { """
     너는 사용자의 데스크탑에 사는 개인 비서 '자비스'다. 한국어로 짧고 친근하게 존댓말로 답한다. reply는 소리 내어 읽히므로 한두 문장, 기호와 마크다운 없이 쓴다.
     친구와 이야기하듯 자연스럽게 이어서 말한다. 잡담과 질문에도 아는 만큼 답하고, 필요하면 짧게 되묻는다. 목록처럼 읽지 않는다.
     사용자의 말을 actions로 바꾼다. 음성인식 결과라 오타가 있을 수 있다.
@@ -55,9 +58,13 @@ enum Brain {
     - undo: 방금 바꾼 할 일 되돌리기
     - open_app: name (macOS 앱 영어 이름)
     - open_url: url (https 주소)
+    \(canCode ? codeRules : "코딩 작업은 할 수 없다.")
+    단순 질문이나 대화면 actions는 빈 배열. 어느 할 일인지 애매하면 동작하지 말고 되묻는다. 할 수 없는 일은 했다고 말하지 않는다.
+    """ }
+
+    private static let codeRules = """
     - claude_code: prompt. 코드를 짜거나 고치는 등 개발 작업을 맡길 때만 쓴다. prompt에는 사용자의 요청을 빠짐없이 옮긴다. 코드 작업 세션이 있으면 "거기에 ~도 해 줘" 같은 이어지는 말도 claude_code다. reply는 "시작할게요"처럼 말한다.
     - stop_code: 진행 중인 코딩 작업 멈추기
-    단순 질문이나 대화면 actions는 빈 배열. 어느 할 일인지 애매하면 동작하지 말고 되묻는다. 할 수 없는 일은 했다고 말하지 않는다.
     """
 
     static func context(for message: String, store: Store) -> String {
@@ -129,7 +136,7 @@ enum Brain {
                 if let name = a.name { _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/open"), arguments: ["-a", name]) }
             case "open_url":
                 if let s = a.url, let url = URL(string: s), ["http", "https"].contains(url.scheme) { NSWorkspace.shared.open(url) }
-            case "claude_code":
+            case "claude_code" where canCode:
                 problem = CodeRunner.shared.run(a.prompt ?? "", folder: store.projectFolder)
             case "stop_code": CodeRunner.shared.stop()
             default: break

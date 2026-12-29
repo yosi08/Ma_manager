@@ -1,7 +1,7 @@
 {
   "name": "ma-manager",
   "productName": "Ma Manager",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "데스크탑에 사는 졸라맨 비서",
   "author": "yosi08",
   "private": true,

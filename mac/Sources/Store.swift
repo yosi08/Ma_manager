@@ -67,6 +67,16 @@ final class Store: ObservableObject {
     @Published var voice: String { didSet { UserDefaults.standard.set(voice, forKey: "voice") } }
     @Published var conversation: Bool { didSet { UserDefaults.standard.set(conversation, forKey: "conversation") } }
     @Published var size: Double { didSet { UserDefaults.standard.set(size, forKey: "size") } }
+    /// 모서리를 끌어 바꾸는 패널 크기
+    static let panelDefault = CGSize(width: 340, height: 480)
+    @Published var panelFrame: CGSize {
+        didSet {
+            UserDefaults.standard.set(panelFrame.width, forKey: "panelWidth")
+            UserDefaults.standard.set(panelFrame.height, forKey: "panelHeight")
+        }
+    }
+    /// 패널이 캐릭터 오른쪽에 열렸으면 손잡이를 오른쪽 위에 둔다
+    @Published var panelOnRight = false
     @Published var projectFolder: String {
         didSet {
             UserDefaults.standard.set(projectFolder, forKey: "projectFolder")
@@ -77,6 +87,8 @@ final class Store: ObservableObject {
     }
     @Published var recentFolders: [String] { didSet { UserDefaults.standard.set(recentFolders, forKey: "recentFolders") } }
     @Published var pickingFolder = false
+    /// 끄면 코드 탭과 코딩 명령을 숨긴다
+    @Published var developer: Bool { didSet { UserDefaults.standard.set(developer, forKey: "developer") } }
 
     /// 0 끄기, 1 바닥만, 2 화면 전체
     @Published var roam: Int { didSet { UserDefaults.standard.set(roam, forKey: "roam") } }
@@ -97,6 +109,9 @@ final class Store: ObservableObject {
         conversation = defaults.object(forKey: "conversation") as? Bool ?? true
         size = defaults.object(forKey: "size") as? Double ?? 1.0
         roam = defaults.integer(forKey: "roam")
+        panelFrame = CGSize(width: defaults.object(forKey: "panelWidth") as? Double ?? Self.panelDefault.width,
+                            height: defaults.object(forKey: "panelHeight") as? Double ?? Self.panelDefault.height)
+        developer = defaults.object(forKey: "developer") as? Bool ?? true
         legs = defaults.object(forKey: "legs") as? Double ?? 0.13
         recentFolders = defaults.stringArray(forKey: "recentFolders") ?? []
         projectFolder = defaults.string(forKey: "projectFolder") ?? NSHomeDirectory()

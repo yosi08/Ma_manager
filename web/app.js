@@ -20,8 +20,9 @@ function el(tag, props = {}, ...children) {
 }
 const button = (text, onclick, cls = "pill") => el("button", { type: "button", className: cls, onclick }, text);
 
-const tabs = [["today", "☀️", "오늘"], ["upcoming", "📅", "예정"], ["chat", "✨", "자비스"],
-  ...(native ? [["code", "💻", "코드"]] : []), ["settings", "⚙️", "설정"]];
+const canCode = () => Boolean(native) && settings.developer;
+const tabs = () => [["today", "☀️", "오늘"], ["upcoming", "📅", "예정"], ["chat", "✨", "자비스"],
+  ...(canCode() ? [["code", "💻", "코드"]] : []), ["settings", "⚙️", "설정"]];
 const ui = { tab: "today", chat: [], busy: false, picking: false, notice: "" };
 const code = { log: [], running: false, session: false, last: "" };
 const drafts = {};
@@ -113,13 +114,31 @@ function open(tab = ui.tab) {
 // 자리가 있으면 캐릭터 옆에 연다. 캐릭터를 2배로 키워도 가려지지 않게 여유를 둔다.
 function placePanel() {
   const panel = $("panel"), c = rect(), center = c.x + c.w / 2, gap = 128;
+  sizePanel(settings.panelW, settings.panelH);
   const width = panel.offsetWidth;
-  let left = null;
-  if (center - gap - width >= 8) left = center - gap - width;
-  else if (center + gap + width <= innerWidth - 8) left = center + gap;
-  panel.style.left = left == null ? "" : left + "px";
-  panel.style.right = left == null ? "" : "auto";
+  // 캐릭터 쪽 가장자리를 고정해서, 끌면 바깥쪽으로 늘어나게 한다
+  const onLeft = center - gap - width >= 8, onRight = !onLeft && center + gap + width <= innerWidth - 8;
+  panel.style.left = onRight ? center + gap + "px" : onLeft ? "auto" : "";
+  panel.style.right = onLeft ? innerWidth - (center - gap) + "px" : onRight ? "auto" : "";
+  panel.classList.toggle("on-right", onRight);
 }
+// 화면보다 커지지는 않는다
+function sizePanel(w, h) {
+  $("panel").style.width = `min(${w}px, calc(100vw - 24px))`;
+  $("panel").style.height = `min(${h}px, calc(100dvh - 24px))`;
+}
+$("grip").onpointerdown = (e) => {
+  e.preventDefault();
+  const grip = e.currentTarget, panel = $("panel");
+  const x = e.clientX, y = e.clientY, w = panel.offsetWidth, h = panel.offsetHeight;
+  const side = panel.classList.contains("on-right") ? 1 : -1;
+  grip.setPointerCapture(e.pointerId);
+  grip.onpointermove = (m) => {
+    saveSettings({ panelW: Math.max(320, w + side * (m.clientX - x)), panelH: Math.max(420, h + y - m.clientY) });
+    sizePanel(settings.panelW, settings.panelH);
+  };
+  grip.onlostpointercapture = () => (grip.onpointermove = null);
+};
 function close() { $("panel").hidden = true; ui.picking = false; }
 
 function render() {
@@ -139,7 +158,7 @@ function render() {
   };
   [$("title").textContent, $("subtitle").textContent] = titles[ui.tab];
   $("content").replaceChildren(...views[ui.tab]());
-  $("tabs").replaceChildren(...tabs.map(([id, icon, name]) =>
+  $("tabs").replaceChildren(...tabs().map(([id, icon, name]) =>
     el("button", { type: "button", className: ui.tab === id ? "active" : "", onclick: () => { ui.picking = false; open(id); } }, el("b", {}, icon), name)));
   if (active) document.querySelector(`[data-draft="${active}"]`)?.focus();
   const next = document.querySelector("#content .scroll");
@@ -267,8 +286,8 @@ async function apply(actions) {
       if (native) native.openURL(a.url);
       else if (!window.open(a.url, "_blank", "noopener")) ui.chat.push({ user: false, text: a.url });
     } else if (a.type === "open_app" && native) problem = await native.openApp(a.name ?? "");
-    else if (a.type === "claude_code" && native) problem = await runCode(a.prompt ?? "");
-    else if (a.type === "stop_code" && native) native.stopCode();
+    else if (a.type === "claude_code" && canCode()) problem = await runCode(a.prompt ?? "");
+    else if (a.type === "stop_code" && canCode()) native.stopCode();
   }
   return problem;
 }
@@ -404,6 +423,12 @@ function settingsView() {
   const startup = toggle("윈도우 시작 때 자동 실행", false, (on) => native.setStartup(on));
   native?.getStartup().then((on) => (startup.querySelector("input").checked = on));
   return [el("div", { className: "scroll" },
+    native && el("div", { className: "card" },
+      toggle("코드 기능 (개발자용)", settings.developer, (on) => { saveSettings({ developer: on }); if (!on) native.stopCode(); render(); }),
+      el("div", { className: "dim" }, "끄면 코드 탭을 숨기고, 자비스도 코딩 작업을 하지 않아요.")),
+    el("div", { className: "card" }, el("b", {}, "화면 크기"),
+      el("div", { className: "dim" }, "창 위쪽 모서리의 화살표를 끌면 늘어나요."),
+      button("기본 크기로", () => { saveSettings({ panelW: 380, panelH: 560 }); placePanel(); })),
     el("div", { className: "card" }, el("b", {}, "캐릭터"), fileInput,
       el("div", { className: "row" }, button("이미지로 바꾸기", () => fileInput.click(), "pill filled"), button("졸라맨으로", () => { resetImage(); render(); })),
       el("div", { className: "dim" }, "크기"), range(0.6, 2, settings.size, (v) => saveSettings({ size: v }))),

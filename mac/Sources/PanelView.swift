@@ -86,7 +86,8 @@ struct PanelView: View {
             .frame(maxHeight: .infinity, alignment: .top)
             tabBar
         }
-        .frame(width: 340, height: 480)
+        .frame(width: store.panelFrame.width, height: store.panelFrame.height)
+        .overlay(alignment: store.panelOnRight ? .topTrailing : .topLeading) { ResizeHandle() }
         .tint(accent)
     }
 
@@ -123,7 +124,8 @@ struct PanelView: View {
 
     private var tabBar: some View {
         HStack(spacing: 0) {
-            ForEach(tabs.indices, id: \.self) { i in
+            // 3번은 코드 탭
+            ForEach(tabs.indices.filter { $0 != 3 || store.developer }, id: \.self) { i in
                 Button { store.tab = i } label: {
                     VStack(spacing: 3) {
                         Image(systemName: tabs[i].0).font(.system(size: 15, weight: .medium)).frame(height: 18)
@@ -139,6 +141,38 @@ struct PanelView: View {
         }
         .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 4)
         .overlay(alignment: .top) { Divider() }
+    }
+}
+
+/// 위쪽 모서리를 끌어 패널 크기를 바꾼다
+private struct ResizeHandle: View {
+    @ObservedObject var store = Store.shared
+    /// 끌기 시작할 때의 마우스 위치와 패널 크기
+    @State private var start: (mouse: NSPoint, size: CGSize)?
+
+    var body: some View {
+        Image(systemName: store.panelOnRight ? "arrow.up.right" : "arrow.up.left")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundColor(.secondary)
+            .frame(width: 18, height: 18)
+            .contentShape(Rectangle())
+            .help("끌어서 크기 조절")
+            .onHover { if $0 { NSCursor.openHand.push() } else { NSCursor.pop() } }
+            // 끄는 동안 패널이 움직이므로 화면 기준 마우스 위치로 계산한다
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    let mouse = NSEvent.mouseLocation
+                    guard let from = start else {
+                        start = (mouse, store.panelFrame)
+                        return
+                    }
+                    let dx = mouse.x - from.mouse.x, dy = mouse.y - from.mouse.y
+                    let tallest = max(420, (NSScreen.main?.visibleFrame.height ?? 800) - 40)
+                    store.panelFrame = CGSize(
+                        width: min(max(from.size.width + (store.panelOnRight ? dx : -dx), 300), 720),
+                        height: min(max(from.size.height + dy, 420), tallest))
+                }
+                .onEnded { _ in start = nil })
     }
 }
 
@@ -535,6 +569,28 @@ private struct SettingsView: View {
     var body: some View {
         ScrollView {
         VStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                row("코드 기능 (개발자용)", $store.developer)
+                Text("끄면 코드 탭을 숨기고, 자비스도 코딩 작업을 하지 않아요")
+                    .font(.system(size: 11)).foregroundColor(.secondary)
+            }
+            .card()
+            .onChange(of: store.developer) {
+                if !store.developer {
+                    CodeRunner.shared.stop()
+                    store.pickingFolder = false
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("화면 크기").font(.system(size: 13, weight: .semibold))
+                Text("창 위쪽 모서리의 화살표를 끌면 늘어나요")
+                    .font(.system(size: 11)).foregroundColor(.secondary)
+                Button("기본 크기로") { store.panelFrame = Store.panelDefault }.buttonStyle(Pill())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+
             VStack(alignment: .leading, spacing: 10) {
                 Text("캐릭터").font(.system(size: 13, weight: .semibold))
                 HStack {
